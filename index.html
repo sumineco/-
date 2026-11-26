@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ローポリの小さな街</title>
+<style>
+:root{--ui:rgba(255,250,243,.88);--ink:#4a3b32;--acc:#e8a25a;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--ui:rgba(44,38,52,.86);--ink:#f6ece3}}
+:root[data-theme="dark"]{--ui:rgba(44,38,52,.86);--ink:#f6ece3}
+html,body{height:100%;margin:0;background:#bfe6f5;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",system-ui,sans-serif}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+.pill{position:fixed;background:var(--ui);color:var(--ink);border-radius:999px;padding:7px 15px;font-size:14px;backdrop-filter:blur(6px);pointer-events:none}
+#cnt{top:calc(10px + env(safe-area-inset-top,0px));left:12px}
+#toast{left:50%;top:calc(52px + env(safe-area-inset-top,0px));transform:translateX(-50%);opacity:0;transition:opacity .3s;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+#joy{position:fixed;left:calc(24px + env(safe-area-inset-left,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px));width:124px;height:124px;border-radius:50%;background:var(--ui);opacity:.75}
+#knob{position:absolute;left:42px;top:42px;width:40px;height:40px;border-radius:50%;background:var(--acc)}
+#act{position:fixed;right:calc(26px + env(safe-area-inset-right,0px));bottom:calc(42px + env(safe-area-inset-bottom,0px));width:96px;height:96px;border-radius:50%;border:0;background:var(--acc);color:#fff;font:700 17px inherit;display:none;box-shadow:0 4px 14px rgba(120,70,20,.35)}
+#feed{position:fixed;right:calc(134px + env(safe-area-inset-right,0px));bottom:calc(46px + env(safe-area-inset-bottom,0px));width:76px;height:76px;border-radius:50%;border:0;background:#7bb86f;color:#fff;font-weight:700;font-size:15px;display:none;box-shadow:0 4px 14px rgba(40,90,40,.3)}
+#fade{position:fixed;inset:0;background:#0b1020;opacity:0;pointer-events:none;transition:opacity .9s}
+#lk{position:fixed;right:calc(26px + env(safe-area-inset-right,0px));bottom:calc(150px + env(safe-area-inset-bottom,0px));display:none;flex-direction:column;gap:10px}#lk button{width:84px;height:84px;border-radius:50%;border:0;background:#6fb7dc;color:#fff;font-weight:700;font-size:16px;box-shadow:0 4px 14px rgba(30,80,120,.3)}
+#bub{position:fixed;left:0;top:0;background:#fffaf3;color:#4a3b32;padding:5px 13px;border-radius:15px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.hrt{position:fixed;color:#ef6f8a;font-size:22px;pointer-events:none;animation:up 1s ease-out forwards}
+@keyframes up{from{opacity:1;transform:translate(-50%,0) scale(.8)}to{opacity:0;transform:translate(-50%,-70px) scale(1.3)}}
+#intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(191,230,245,.55);backdrop-filter:blur(4px)}
+#intro div{background:var(--ui);color:var(--ink);border-radius:22px;padding:26px 28px;max-width:300px;text-align:center;line-height:1.8}
+#intro h1{font-size:21px;margin:0 0 8px}
+#intro p{margin:0 0 16px;font-size:14px}
+#go{border:0;background:var(--acc);color:#fff;font:700 16px inherit;padding:10px 30px;border-radius:999px}
+</style></head><body>
+<div class="pill" id="cnt">宝箱 0 / 3　魚 0</div>
+<div class="pill" id="toast"></div>
+<div id="bub">ニャー</div>
+<div id="joy"><div id="knob"></div></div>
+<button id="act">撫でる</button>
+<button id="feed">ごはん</button><div id="fade"></div>
+<div id="lk"><button id="act3">釣る</button><button id="act2">つかむ</button></div>
+<div id="intro"><div><h1>ローポリの小さな街</h1>
+<p>左のスティックで歩けます。<br>画面のほかの場所をドラッグすると視点が回ります。<br>街のどこかに宝箱が3つ。<br>広場には猫が、街はずれの家には犬がいます。<br>湖では釣りも魚つかみもできます。<br>家に入ってベッドで寝ると、朝と夜が変わります。<br>上下にドラッグすると空を見上げられます。</p>
+<button id="go">はじめる</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const R=new THREE.WebGLRenderer({antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(innerWidth,innerHeight);document.body.prepend(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0xbfe6f5);S.fog=new THREE.Fog(0xbfe6f5,28,72);
+const cam=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,140);
+const hemi=new THREE.HemisphereLight(0xffffff,0xa8c98f,.9);S.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff0d2,.75);sun.position.set(20,30,10);S.add(sun);
+const mc={};const mat=c=>mc[c]||(mc[c]=new THREE.MeshLambertMaterial({color:c,flatShading:true}));
+const mesh=(g,c,x=0,y=0,z=0)=>{const m=new THREE.Mesh(g,mat(c));m.position.set(x,y,z);return m};
+const box=(w,h,d,c,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),c,x,y,z);
+const cone=(r,h,s,c,x,y,z)=>mesh(new THREE.ConeGeometry(r,h,s),c,x,y,z);
+const cyl=(a,b,h,s,c,x,y,z)=>mesh(new THREE.CylinderGeometry(a,b,h,s),c,x,y,z);
+const ico=(r,d,c,x,y,z)=>mesh(new THREE.IcosahedronGeometry(r,d),c,x,y,z);
+const col=[];let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+
+// ground, roads, plaza, mountains
+const gr=mesh(new THREE.PlaneGeometry(160,160),0x9fd18a);gr.rotation.x=-Math.PI/2;S.add(gr);
+S.add(box(6,.06,90,0xa29ca4,0,.03,0),box(90,.06,6,0xa29ca4,0,.03,0));
+const pl=mesh(new THREE.CircleGeometry(7.5,10),0xeadfc8,0,.07,0);pl.rotation.x=-Math.PI/2;S.add(pl);
+for(let i=0;i<16;i++){const a=i/16*6.283,h=14+rnd()*10;const m=cone(9+rnd()*5,h,5,i%3?0x8fbf9a:0x7fae92,Math.cos(a)*62,h/2-1,Math.sin(a)*62);S.add(m)}
+// fountain
+S.add(cyl(2.3,2.5,.55,10,0xcfc8c0,0,.28,0),cyl(1.9,1.9,.5,10,0x7ec8e8,0,.32,0),cyl(.25,.3,1.6,6,0xcfc8c0,0,.9,0),ico(.4,0,0x9fdcf2,0,1.8,0));col.push({x:0,z:0,r:2.9});
+// houses
+[[-11,-10,5,5,3.2,0xf2c6a0,0xd95f5f],[-11,10,6,5,3.6,0xf6e3a1,0x5f8fd9],[11,-10,5,6,3,0xcfe4c4,0xe08a4f],[12,11,5,5,4,0xf3d1dc,0x6aa86a],
+[-24,-4,6,5,3.4,0xd8d0f0,0xc0504d],[25,-3,5,5,3,0xf7d9b0,0x4f7fb8],[-5,-22,6,5,3.5,0xbfe0e8,0xd9795f],[10,-24,5,5,3,0xf2e0a8,0x7a6fb5],
+[-4,24,5,5,3.2,0xf4cfc1,0x5a9a8a],[18,24,6,5,3.8,0xe6d8f2,0xd98a5f],[-24,20,5,5,3,0xf2e4b8,0x5f8fd9]].forEach(([x,z,w,d,h,wc,rc])=>{
+ const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=Math.atan2(-x,-z)+(rnd()-.5)*.3;
+ g.add(box(w,h,d,wc,0,h/2,0));const r=cone(Math.max(w,d)*.78,h*.55,4,rc,0,h+h*.27,0);r.rotation.y=Math.PI/4;g.add(r);
+ g.add(box(1,1.7,.1,0x8a5a3a,0,.85,d/2+.02),box(.9,.9,.1,0xbfe6f5,-w*.3,h*.6,d/2+.02),box(.9,.9,.1,0xbfe6f5,w*.3,h*.6,d/2+.02));
+ g.add(box(.7,1.4,.7,0xb8a89a,w*.28,h+h*.45,-d*.2));S.add(g);col.push({x,z,r:(w+d)/4+.9})});
+// chests
+const chests=[];
+function makeChest(x,z,ry,msg){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;
+ g.add(box(1.1,.6,.75,0x9a6234,0,.3,0),box(.12,.62,.78,0xf1c64b,-.35,.3,0),box(.12,.62,.78,0xf1c64b,.35,.3,0));
+ const pv=new THREE.Group();pv.position.set(0,.6,-.375);pv.add(box(1.1,.32,.75,0xb4733c,0,.16,.375),box(.12,.34,.78,0xf1c64b,-.35,.16,.375),box(.12,.34,.78,0xf1c64b,.35,.16,.375),box(.2,.2,.06,0xf1c64b,0,-.05,.76));g.add(pv);
+ const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.24),new THREE.MeshBasicMaterial({color:0xffe27a}));gem.position.y=2.3;g.add(gem);
+ g.userData={kind:'chest',opened:false,pv,gem,msg,t:0};S.add(g);chests.push(g);col.push({x,z,r:.9})}
+makeChest(-19,-14,.6,'ちいさな金のどんぐり');makeChest(21,6,-1.9,'古い星のかけら');makeChest(-12,22,2.6,'ふしぎな青い鍵');
+// home, kennel, dog, lake
+const HX=32,HZ=-20,LX=-27,LZ=-23;let homeShell,cupDoors;const ab=[];
+const addAB=(x,z,w,d)=>ab.push([HX-z-d/2,HX-z+d/2,HZ+x-w/2,HZ+x+w/2]);
+const pushAB=(p,r)=>{for(const b of ab){const cx=Math.max(b[0],Math.min(p.x,b[1])),cz=Math.max(b[2],Math.min(p.z,b[3])),dx=p.x-cx,dz=p.z-cz,d=Math.hypot(dx,dz);if(d<r){if(d>0){p.x=cx+dx/d*r;p.z=cz+dz/d*r}else p.x=b[1]+r}}};
+const homeLight=new THREE.PointLight(0xffd9a0,0,14);homeLight.position.set(HX,2.6,HZ);S.add(homeLight);
+const bedA={userData:{kind:'bed'},position:new THREE.Vector3(HX+1.4,0,HZ-2.9)},cupA={userData:{kind:'cupboard'},position:new THREE.Vector3(HX+2.4,0,HZ+2.6)};
+{const g=new THREE.Group();g.position.set(HX,0,HZ);g.rotation.y=-Math.PI/2;
+ const shell=new THREE.Group();g.add(shell);
+ [[0,-2.85,8.3,.3],[-4,0,.3,5.9],[4,0,.3,5.9],[-2.45,2.85,3.2,.3],[2.45,2.85,3.2,.3]].forEach(([x,z,w,d])=>{shell.add(box(w,3.2,d,0xf4e4cf,x,1.6,z));g.add(box(w,.35,d+.06,0xd9b88f,x,.18,z));addAB(x,z,w,d)});
+ shell.add(box(1.9,1.1,.3,0xf4e4cf,0,2.65,2.85),box(8.4,.25,6.4,0xd9b88f,0,3.3,0),box(7.2,3,5.4,0xf7ead7,0,4.9,0));
+ g.add(box(7.8,.05,5.8,0xc9a57a,0,.03,0),cyl(1.5,1.5,.04,16,0xd98a7a,.4,.07,-.3));
+ g.add(box(1.7,.45,2.6,0x8a5a3a,-2.9,.28,-1.4),box(1.5,.25,2.4,0xa9c7ee,-2.9,.6,-1.4),box(1,.15,.6,0xffffff,-2.9,.78,-2.25),box(1.5,.2,1.5,0xf2a7b8,-2.9,.72,-.8));addAB(-2.9,-1.4,1.7,2.6);
+ g.add(cyl(.85,.85,.1,10,0xb4733c,.4,.85,-.3),cyl(.12,.14,.8,6,0x8a5a3a,.4,.4,-.3),box(.5,.5,.5,0xd9a05a,-1,.25,-.3),box(.1,.6,.5,0xd9a05a,-1.22,.8,-.3),box(.5,.5,.5,0xd9a05a,1.8,.25,-.3),box(.1,.6,.5,0xd9a05a,2.02,.8,-.3));addAB(.4,-.3,1.7,1.7);
+ const cb=new THREE.Group();cb.position.set(2.6,0,-2.4);cb.add(box(1.9,2.1,.6,0x9a6a44,0,1.05,0));
+ const dL=new THREE.Group(),dR=new THREE.Group();dL.position.set(-.92,0,.32);dR.position.set(.92,0,.32);
+ dL.add(box(.9,1.8,.05,0xb4733c,.46,1.1,0),box(.08,.08,.06,0xf1c64b,.8,1.1,.03));dR.add(box(.9,1.8,.05,0xb4733c,-.46,1.1,0),box(.08,.08,.06,0xf1c64b,-.8,1.1,.03));
+ cb.add(dL,dR);g.add(cb);cupDoors=[dL,dR];addAB(2.6,-2.4,1.9,.6);
+ const r=cone(6.4,2.6,4,0xc4625a,0,7.7,0);r.rotation.y=Math.PI/4;shell.add(r);
+ shell.add(box(.12,2.1,.4,0x8a5a3a,-.93,1.05,2.9),box(.12,2.1,.4,0x8a5a3a,.93,1.05,2.9),box(1.1,1.1,.1,0xbfe6f5,-2.6,1.9,3.03),box(1.1,1.1,.1,0xbfe6f5,2.6,1.9,3.03),box(1.1,1.1,.1,0xbfe6f5,-1.8,5,2.73),box(1.1,1.1,.1,0xbfe6f5,0,5,2.73),box(1.1,1.1,.1,0xbfe6f5,1.8,5,2.73),box(.9,2,.9,0xb8a89a,2.6,8,-1),box(2.4,.2,1.4,0xc9a57a,0,.1,3.7));
+ S.add(g);homeShell=shell}
+{const g=new THREE.Group();g.position.set(26.4,0,-25.6);g.rotation.y=-Math.PI/2;
+ const kr=cone(1.6,1,4,0xb5523f,0,1.8,0);kr.rotation.y=Math.PI/4;
+ g.add(box(1.8,1.3,1.8,0xc48a55,0,.65,0),kr,box(.8,.8,.1,0x3a2a22,0,.4,.92));S.add(g);col.push({x:26.4,z:-25.6,r:1.3})}
+const dog=new THREE.Group();dog.position.set(24,0,-24.8);dog.rotation.y=-Math.PI/2;
+const dbody=ico(.5,1,0xf2dcb8,0,.55,0);dbody.scale.set(.9,.9,1.3);dbody.add(box(.4,.1,.5,0x9a6a44,.2,.5,.1));dog.add(dbody);
+const dhead=new THREE.Group();dhead.position.set(0,1,.62);dhead.add(ico(.34,1,0xf2dcb8),ico(.17,1,0xf7e8cc,0,-.08,.3),ico(.06,0,0x2b2118,0,0,.46));
+const deyes=[-1,1].map(s=>{const e=ico(.055,0,0x2b2118,s*.14,.1,.3);dhead.add(e);return e});
+[-1,1].forEach(s=>{const e=box(.12,.34,.2,0x9a6a44,s*.3,.05,0);e.rotation.z=s*.3;dhead.add(e)});dog.add(dhead);
+const dtail=new THREE.Group();dtail.position.set(0,.7,-.6);dtail.add(cyl(.05,.09,.6,5,0xf2dcb8,0,.3,0));dtail.rotation.x=-.9;dog.add(dtail);
+[-1,1].forEach(s=>dog.add(ico(.16,0,0xf7e8cc,s*.2,.13,.5),ico(.16,0,0xf2dcb8,s*.22,.15,-.35)));
+dog.userData={kind:'dog'};S.add(dog);col.push({x:24,z:-24.8,r:.9});
+{const s=mesh(new THREE.CircleGeometry(8.6,18),0xeadcae,LX,.05,LZ);s.rotation.x=-Math.PI/2;const bd=mesh(new THREE.CircleGeometry(7,18),0x4f9fbf,LX,.07,LZ);bd.rotation.x=-Math.PI/2;
+ const w=new THREE.Mesh(new THREE.CircleGeometry(7,18),new THREE.MeshLambertMaterial({color:0x7cd0ee,transparent:true,opacity:.55}));w.position.set(LX,.3,LZ);w.rotation.x=-Math.PI/2;S.add(s,bd,w);col.push({x:LX,z:LZ,r:7.3,lake:1})}
+const fish=[];for(let i=0;i<7;i++){const c=[0xff9a52,0xf4f1ea,0xff8fa8][i%3],g=new THREE.Group(),b=ico(.17,0,c);b.scale.set(.8,.7,1.8);const tl=cone(.14,.3,4,c,0,0,-.42);tl.rotation.x=Math.PI/2;g.add(b,tl);
+ g.userData={a:Math.random()*6.28,sp:(.5+Math.random()*.5)*(i%2?1:-1),r:1.6+Math.random()*4,hid:0,nm:i%3};g.position.y=.15;S.add(g);fish.push(g)}
+// trees & flowers
+for(let n=0,i=0;n<80&&i<600;i++){const a=rnd()*6.283,d=9+rnd()*30,x=Math.cos(a)*d,z=Math.sin(a)*d;
+ if(Math.abs(x)<5||Math.abs(z)<5)continue;if(Math.hypot(x-HX,z-HZ)<9)continue;if(col.some(c=>Math.hypot(c.x-x,c.z-z)<c.r+1.8))continue;if(chests.some(c=>Math.hypot(c.position.x-x,c.position.z-z)<2.2))continue;
+ const g=new THREE.Group();g.position.set(x,0,z);const s=.8+rnd()*.7,c=[0x5fae6a,0x74bf72,0x4f9d70][n%3];
+ g.add(cyl(.2,.28,1.2,5,0x8a6446,0,.6,0),cone(1.2,1.8,6,c,0,1.9,0),cone(.9,1.5,6,c,0,2.9,0));g.scale.setScalar(s);S.add(g);col.push({x,z,r:.6*s});n++}
+for(let i=0;i<70;i++){const a=rnd()*6.283,d=8+rnd()*34,x=Math.cos(a)*d,z=Math.sin(a)*d;if(Math.abs(x)<4||Math.abs(z)<4)continue;
+ S.add(ico(.16,0,[0xffd6e0,0xfff3a8,0xffffff,0xd9c8ff][i%4],x,.16,z))}
+// lamps
+[[4.5,4.5],[-4.5,4.5],[4.5,-4.5],[-4.5,-4.5],[4.5,14],[-4.5,-14],[4.5,-24],[-4.5,26]].forEach(([x,z])=>{S.add(cyl(.07,.09,2.6,5,0x6b6470,x,1.3,z),ico(.28,0,0xffe9a0,x,2.7,z));col.push({x,z,r:.3})});
+
+// player
+const P=new THREE.Group();P.position.set(2,0,13);
+const pb=new THREE.Group();P.add(pb);
+pb.add(cyl(.34,.4,.9,6,0x6f9be0,0,.85,0),ico(.34,1,0xffd9b8,0,1.58,0),ico(.37,1,0x4b3a4f,0,1.72,-.04),box(.5,.55,.22,0xe8a25a,0,.95,-.34),box(.5,.12,.1,0xef6f8a,0,1.25,.3));
+const lg=[box(.2,.5,.22,0x5a4a6a,-.17,.25,0),box(.2,.5,.22,0x5a4a6a,.17,.25,0)];lg.forEach(l=>{l.geometry.translate(0,-.25,0);l.position.y=.5;P.add(l)});
+S.add(P);
+
+// cat
+const cat=new THREE.Group();cat.position.set(4.6,0,4.8);cat.rotation.y=2.4;
+const body=ico(.55,1,0xe8a25a,0,.5,0);body.scale.set(1,.85,1.3);cat.add(body);
+for(let i=-1;i<=1;i++)body.add(box(.55,.1,.1,0xc7782f,0,.54,i*.32));
+const head=new THREE.Group();head.position.set(0,.95,.75);head.add(ico(.4,1,0xe8a25a),ico(.18,1,0xfff3e0,0,-.1,.3),ico(.05,0,0xf08a9a,0,-.02,.45));
+const eyes=[-1,1].map(s=>{const e=ico(.065,0,0x2b2118,s*.16,.07,.35);head.add(e);return e});
+[-1,1].forEach(s=>{const e=cone(.13,.26,4,0xc7782f,s*.22,.4,0);e.rotation.z=-s*.3;head.add(e)});
+cat.add(head);
+const tp=new THREE.Group();tp.position.set(0,.6,-.72);tp.add(cyl(.07,.1,1,5,0xc7782f,0,.5,0),ico(.1,0,0xc7782f,0,1.02,0));tp.rotation.x=-.5;cat.add(tp);
+[-1,1].forEach(s=>cat.add(ico(.17,0,0xfff3e0,s*.22,.13,.55)));
+cat.userData={kind:'cat',st:'idle',timer:2,mode:'sit',tx:0,tz:0,wt:0,cr:0,fl:0,ry:2.4,wp:0};S.add(cat);
+const W=[[4.6,4.8,'sit'],[-3,7,'sit'],[8,-7,'sit'],[-7,-4,'sit'],[-21,-18.5,'hunt'],[-21,-18.5,'hunt'],[19.5,-20.1,'scared']];
+
+// ui helpers
+const $=id=>document.getElementById(id);
+let tt=0;function toast(s){const t=$('toast');t.textContent=s;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,2800)}
+const proj=(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(cam);return[(v.x*.5+.5)*innerWidth,(-v.y*.5+.5)*innerHeight]};
+let sq=0,happy=0,pets=0,bt=0,found=0,fishN=0,bubT=cat;const updCnt=()=>$('cnt').textContent='宝箱 '+found+' / 3　魚 '+fishN+(fd.d+fd.c?'　ごはん '+(fd.d+fd.c):'');
+const words=['ニャー','ニャニャン','ゴロゴロ…','ふにゃ〜','ニャッ'];
+function pet(){sq=1;happy=2.6;pets++;const [x,y]=proj(cat.position.x,1.9,cat.position.z);
+ const b=$('bub');b.textContent=words[Math.floor(Math.random()*words.length)];b.style.opacity=1;bt=1.3;bubT=cat;
+ const h=document.createElement('span');h.className='hrt';h.textContent='♥';h.style.left=x+(Math.random()*30-15)+'px';h.style.top=y+'px';document.body.appendChild(h);h.onanimationend=()=>h.remove();
+ if(pets===6)toast('猫がうっとりしている');if(pets===15)toast('すっかり懐いた')}
+function openChest(c){const u=c.userData;if(u.opened)return;u.opened=true;u.t=0;found++;updCnt();
+ toast('宝箱がひらいた。'+u.msg+'を見つけた');if(found===3)setTimeout(()=>toast('宝箱を全部見つけた。街の探索、おめでとう'),3200)}
+
+function say(o,s,d=1.4){bubT=o;const b=$('bub');b.textContent=s;b.style.opacity=1;bt=d}
+let dsq=0,dhappy=0;const dwords=['ワン！','ハッハッ','クゥーン','ワフッ'];
+function petDog(){dsq=1;dhappy=2.6;const[x,y]=proj(dog.position.x,1.8,dog.position.z);say(dog,dwords[Math.floor(Math.random()*4)]);
+ const h=document.createElement('span');h.className='hrt';h.textContent='♥';h.style.left=x+(Math.random()*30-15)+'px';h.style.top=y+'px';document.body.appendChild(h);h.onanimationend=()=>h.remove()}
+let fs='idle',ft=0;const LK=$('lk'),b2=$('act2'),b3=$('act3');
+const bob=mesh(new THREE.SphereGeometry(.16,8,6),0xff5a4a);bob.visible=false;S.add(bob);
+const fnm=['まるいオレンジの魚','小さな白い魚','ふくらんだ桃色の魚'];
+function catchFish(f){f.visible=false;f.userData.hid=7;fishN++;updCnt();toast(fnm[f.userData.nm]+'を捕まえた')}
+b3.addEventListener('pointerdown',e=>{e.preventDefault();
+ if(fs==='idle'){fs='wait';ft=1.8+Math.random()*3.4;toast('ウキをじっと見つめる…')}
+ else if(fs==='bite'){const v=fish.filter(f=>f.visible);if(v.length)catchFish(v[Math.floor(Math.random()*v.length)]);fs='idle'}
+ else toast('まだ動かない。もう少し待とう')});
+b2.addEventListener('pointerdown',e=>{e.preventDefault();let bd=99,bf=null;
+ for(const f of fish)if(f.visible){const d=Math.hypot(f.position.x-P.position.x,f.position.z-P.position.z);if(d<bd){bd=d;bf=f}}
+ const win=Math.hypot(P.position.x-LX,P.position.z-LZ)<7;if(bf&&bd<(win?1.9:3.4)){Math.random()<(win?.8:.5)?catchFish(bf):toast('するっと逃げられた')}else toast(win?'お魚が逃げていく。そっと近づいてみよう':'お魚が遠い。水に入ってみよう')});
+// input
+const fd={d:0,c:0};let dEat=0,cEat=0,cupOpen=0,isNight=false,sleeping=0,nt=0,rk=0,rt=0,wadeToast=0,stars;
+const dayC=new THREE.Color(0xbfe6f5),nightC=new THREE.Color(0x0d1530),sky=new THREE.Group();S.add(sky);
+{const n=900,p=new Float32Array(n*3);for(let i=0;i<n;i++){const u=Math.random()*6.283,v=Math.acos(Math.random()*.95+.05),r=95;p[i*3]=Math.sin(v)*Math.cos(u)*r;p[i*3+1]=Math.cos(v)*r;p[i*3+2]=Math.sin(v)*Math.sin(u)*r}
+ const gm=new THREE.BufferGeometry();gm.setAttribute('position',new THREE.BufferAttribute(p,3));
+ stars=new THREE.Points(gm,new THREE.PointsMaterial({color:0xffffff,size:2.2,sizeAttenuation:false,transparent:true,opacity:0,fog:false,depthWrite:false}));sky.add(stars)}
+const moon=new THREE.Mesh(new THREE.SphereGeometry(5,12,8),new THREE.MeshBasicMaterial({color:0xfff6d8,fog:false}));moon.position.set(-45,60,-55);moon.visible=false;sky.add(moon);
+const rip=[];for(let i=0;i<10;i++){const m=new THREE.Mesh(new THREE.RingGeometry(.35,.5,16),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,side:2,depthWrite:false}));m.rotation.x=-Math.PI/2;m.userData.t=9;S.add(m);rip.push(m)}
+const dbowl=new THREE.Group();dbowl.add(cyl(.3,.22,.16,8,0xd96a5a,0,.08,0),ico(.22,0,0x8a5a3a,0,.17,0));dbowl.visible=false;S.add(dbowl);
+const cbowl=new THREE.Group();cbowl.add(cyl(.26,.2,.14,8,0x6aa8d9,0,.07,0),ico(.18,0,0xf4b0b8,0,.15,0));cbowl.visible=false;S.add(cbowl);
+function takeFood(){fd.d=1;fd.c=1;cupOpen=2.6;updCnt();toast('戸棚から犬用と猫用のごはんを出した')}
+function feedDog(){if(!fd.d)return;fd.d=0;dEat=3.6;dsq=.6;updCnt();dbowl.position.set(dog.position.x+Math.sin(dog.rotation.y)*1.05,0,dog.position.z+Math.cos(dog.rotation.y)*1.05);dbowl.visible=true;say(dog,'ガツガツ！',2)}
+function feedCat(){if(!fd.c)return;fd.c=0;cEat=3.6;const C=cat.userData;C.st='idle';C.timer=5;cat.position.y=0;updCnt();const a=cat.rotation.y;cbowl.position.set(cat.position.x+Math.sin(a)*.95,0,cat.position.z+Math.cos(a)*.95);cbowl.visible=true;say(cat,'ニャーン♪',2)}
+$('feed').addEventListener('pointerdown',e=>{e.preventDefault();if(near===cat)feedCat();else if(near===dog)feedDog()});
+function sleep(){if(sleeping)return;sleeping=1;const f=$('fade');f.style.opacity=1;setTimeout(()=>{isNight=!isNight;toast(isNight?'ぐっすり眠った。もう夜になっている':'ぐっすり眠った。朝になった');f.style.opacity=0;setTimeout(()=>sleeping=0,900)},1100)}
+let yaw=0,pv=0,jx=0,jy=0;const keys={};
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+const joy=$('joy'),knob=$('knob');let jid=null;
+function jmove(e){const r=joy.getBoundingClientRect(),cx=r.left+62,cy=r.top+62;let dx=e.clientX-cx,dy=e.clientY-cy;const m=Math.hypot(dx,dy),k=Math.min(1,m/50);
+ if(m>0){dx=dx/m*k;dy=dy/m*k}jx=dx;jy=dy;knob.style.transform=`translate(${dx*42}px,${dy*42}px)`}
+joy.addEventListener('pointerdown',e=>{jid=e.pointerId;joy.setPointerCapture(jid);jmove(e)});
+joy.addEventListener('pointermove',e=>{if(e.pointerId===jid)jmove(e)});
+const jend=e=>{if(e.pointerId===jid){jid=null;jx=jy=0;knob.style.transform=''}};joy.addEventListener('pointerup',jend);joy.addEventListener('pointercancel',jend);
+let near=null,rep=null;const act=$('act');
+const doAct=()=>{if(!near)return;const k=near.userData.kind;k==='cat'?pet():k==='dog'?petDog():k==='bed'?sleep():k==='cupboard'?takeFood():openChest(near)};
+act.addEventListener('pointerdown',e=>{e.preventDefault();doAct();if(near&&(near.userData.kind==='cat'||near.userData.kind==='dog')){clearInterval(rep);rep=setInterval(doAct,520)}});
+['pointerup','pointerleave','pointercancel'].forEach(n=>act.addEventListener(n,()=>clearInterval(rep)));
+const cv=R.domElement;let drag=null;const ray=new THREE.Raycaster();
+cv.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY,mv:0};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id){const dx=e.clientX-drag.x;drag.mv+=Math.abs(dx)+Math.abs(e.clientY-drag.y);yaw-=dx*.006;pv=Math.max(-1,Math.min(1,pv+(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY}});
+cv.addEventListener('pointerup',e=>{if(drag&&drag.mv<10){ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1),cam);
+ const hit=ray.intersectObjects([cat,dog,...chests],true)[0];if(hit){let o=hit.object;while(o&&!o.userData.kind)o=o.parent;if(o){const d=Math.hypot(o.position.x-P.position.x,o.position.z-P.position.z);
+  if(d<(o.userData.kind==='cat'?4.2:3.4))o.userData.kind==='cat'?pet():o.userData.kind==='dog'?petDog():openChest(o);else toast('もう少し近くへ行ってみよう')}}}drag=null});
+$('go').onclick=()=>$('intro').remove();
+addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
+
+// loop
+const clk=new THREE.Clock();let ph=0;
+(function tick(){requestAnimationFrame(tick);const dt=Math.min(clk.getDelta(),.05),t=clk.elapsedTime;
+ let f=-jy+(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),r=jx+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+ if(keys.q)yaw+=dt*1.8;if(keys.e)yaw-=dt*1.8;
+ let m=Math.hypot(f,r);if(m>1){f/=m;r/=m;m=1}
+ if(m>.06){const vx=-Math.sin(yaw)*f+Math.cos(yaw)*r,vz=-Math.cos(yaw)*f-Math.sin(yaw)*r;
+  P.position.x+=vx*5.2*dt;P.position.z+=vz*5.2*dt;let a=Math.atan2(vx,vz),d=a-P.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));P.rotation.y+=d*Math.min(1,dt*12);ph+=dt*11*m}
+ else ph*=.9;
+ for(const c of col){if(c.lake)continue;const dx=P.position.x-c.x,dz=P.position.z-c.z,d=Math.hypot(dx,dz),mn=c.r+.4;if(d<mn&&d>0){P.position.x=c.x+dx/d*mn;P.position.z=c.z+dz/d*mn}}
+ {const px=P.position.x-cat.position.x,pz=P.position.z-cat.position.z,pd=Math.hypot(px,pz);if(pd<.95&&pd>0){P.position.x=cat.position.x+px/pd*.95;P.position.z=cat.position.z+pz/pd*.95}}
+ pushAB(P.position,.4);const L=Math.hypot(P.position.x,P.position.z);if(L>44){P.position.x*=44/L;P.position.z*=44/L}
+ lg[0].rotation.x=Math.sin(ph)*.8;lg[1].rotation.x=-Math.sin(ph)*.8;pb.position.y=Math.abs(Math.sin(ph))*.07;
+ const gz=Math.max(0,-pv),el=.51+Math.max(0,pv)*.5-gz*.42,dist=9.5-gz*5.5,tg=new THREE.Vector3(P.position.x+Math.sin(yaw)*dist*Math.cos(el),1.3+dist*Math.sin(el),P.position.z+Math.cos(yaw)*dist*Math.cos(el));
+ cam.position.lerp(tg,1-Math.exp(-dt*7));cam.lookAt(P.position.x,1.3+gz*13,P.position.z);
+ // cat ai
+ {const C=cat.userData,cp=cat.position,dp=Math.hypot(P.position.x-cp.x,P.position.z-cp.z);
+  C.cr+=((C.mode==='hunt'&&C.st==='idle'?1:0)-C.cr)*Math.min(1,dt*4);C.fl+=((C.mode==='scared'&&C.st==='idle'?1:0)-C.fl)*Math.min(1,dt*6);
+  if(C.st==='walk'){const wx=C.tx-cp.x,wz=C.tz-cp.z,wd=Math.hypot(wx,wz);C.wt+=dt;
+   if(wd<.5||C.wt>16){C.st='idle';cp.y=0;C.timer=C.mode==='hunt'?6+Math.random()*4:C.mode==='scared'?3.6:2+Math.random()*3;
+    if(C.mode==='hunt')C.ry=Math.atan2(LX-cp.x,LZ-cp.z);
+    if(C.mode==='scared'){C.ry=Math.atan2(dog.position.x-cp.x,dog.position.z-cp.z);say(cat,'ニャッ!?',1.6);setTimeout(()=>say(dog,'ワン！',1.1),800)}}
+   else{cp.x+=wx/wd*1.8*dt;cp.z+=wz/wd*1.8*dt;C.ry=Math.atan2(wx,wz);cp.y=Math.abs(Math.sin(t*10))*.05}}
+  else{C.timer-=dt;if(happy>0||cEat>0||(dp<3.6&&C.mode!=='scared'))C.timer=Math.max(C.timer,.6);
+   if(C.mode==='sit'&&dp<6)C.ry=Math.atan2(P.position.x-cp.x,P.position.z-cp.z);
+   if(C.timer<=0){let k;do k=Math.floor(Math.random()*W.length);while(k===C.wp);C.wp=k;C.tx=W[k][0];C.tz=W[k][1];C.mode=W[k][2];C.st='walk';C.wt=0}}
+  for(const c of col){const ex=cp.x-c.x,ez=cp.z-c.z,ed=Math.hypot(ex,ez),mn=c.r+.45;if(ed<mn&&ed>0){cp.x=c.x+ex/ed*mn;cp.z=c.z+ez/ed*mn}}
+  {const ex=cp.x-P.position.x,ez=cp.z-P.position.z,ed=Math.hypot(ex,ez);if(ed<.95&&ed>0){cp.x=P.position.x+ex/ed*.95;cp.z=P.position.z+ez/ed*.95}}
+  pushAB(cp,.45);let d=C.ry-cat.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));cat.rotation.y+=d*Math.min(1,dt*6)}
+ const dx=P.position.x-cat.position.x,dz=P.position.z-cat.position.z,dc=Math.hypot(dx,dz);
+ sq=Math.max(0,sq-dt*3.2);happy=Math.max(0,happy-dt);
+ let ly=0;if(dc<7){let a=Math.atan2(dx,dz)-cat.rotation.y;a=Math.atan2(Math.sin(a),Math.cos(a));ly=Math.max(-.9,Math.min(.9,a))}
+ head.rotation.y+=(ly-head.rotation.y)*Math.min(1,dt*5);head.rotation.x=cEat>0?.55+Math.sin(t*14)*.08:happy>0?.18:0;
+ const br=1+Math.sin(t*(happy>0?9:2))*.025,C=cat.userData;body.scale.set(1+sq*.14+C.fl*.25,(.85-sq*.2-C.cr*.2+C.fl*.3)*br,1.3+sq*.1-C.cr*.1);body.position.y=.5-C.cr*.12;head.position.y=.95-sq*.1-C.cr*.3+C.fl*.05-(cEat>0?.25:0);head.position.z=.75+C.cr*.1+(cEat>0?.1:0);
+ eyes.forEach(e=>e.scale.y=happy>0?.15:(Math.sin(t*.9)>.985?.15:1));
+ tp.rotation.z=Math.sin(t*(happy>0?6:C.mode==='hunt'?9:1.6))*(happy>0?.5:C.mode==='hunt'?.35:.25);tp.rotation.x=-.5-C.fl*.8;tp.scale.setScalar(1+C.fl*.45);
+ // time/home
+ nt+=((isNight?1:0)-nt)*Math.min(1,dt*1.6);S.background.lerpColors(dayC,nightC,nt);S.fog.color.copy(S.background);
+ hemi.intensity=.9-.64*nt;sun.intensity=.75-.62*nt;sun.color.setHex(nt>.5?0x9fb4ff:0xfff0d2);
+ stars.material.opacity=Math.max(0,(nt-.3)/.7);moon.visible=nt>.5;sky.position.copy(cam.position);
+ mat(0xbfe6f5).emissive.setRGB(nt,.8*nt,.4*nt);mat(0xffe9a0).emissive.setRGB(nt,.85*nt,.45*nt);homeLight.intensity=1.3*nt;
+ homeShell.visible=!(Math.abs(P.position.z-HZ)<4.1&&Math.abs(HX-P.position.x)<3.05);
+ cupOpen=Math.max(0,cupOpen-dt);{const o=Math.min(1,cupOpen*2);cupDoors[0].rotation.y=-o*1.5;cupDoors[1].rotation.y=o*1.5}
+ // dog & lake
+ {const dd=Math.hypot(P.position.x-dog.position.x,P.position.z-dog.position.z);dsq=Math.max(0,dsq-dt*3);dhappy=Math.max(0,dhappy-dt);dEat=Math.max(0,dEat-dt);cEat=Math.max(0,cEat-dt);dbowl.visible=dEat>0;cbowl.visible=cEat>0;
+  let ty=(dd<9?Math.atan2(P.position.x-dog.position.x,P.position.z-dog.position.z):-Math.PI/2)-dog.rotation.y;ty=Math.atan2(Math.sin(ty),Math.cos(ty));dog.rotation.y+=ty*Math.min(1,dt*3);
+  dbody.scale.set(.9+dsq*.12,.9-dsq*.15,1.3);dhead.position.y=1-dsq*.08-(dEat>0?.38:0);dhead.rotation.x=dEat>0?.7+Math.sin(t*14)*.1:0;dtail.rotation.z=Math.sin(t*(dhappy>0||dd<5?15:3))*.55;deyes.forEach(e=>e.scale.y=dhappy>0?.15:1)}
+ {const dl=Math.hypot(P.position.x-LX,P.position.z-LZ),nl=dl<10.6&&!$('intro');LK.style.display=nl?'flex':'none';if(!nl&&fs!=='idle')fs='idle';const win=dl<7;
+  if(win&&m>.06){rt-=dt;if(rt<=0){rt=.2;const q=rip[rk++%10];q.position.set(P.position.x+(Math.random()-.5)*.6,.33,P.position.z+(Math.random()-.5)*.6);q.userData.t=0}}
+  for(const q of rip){const u=q.userData;u.t+=dt;q.scale.setScalar(1+u.t*3.2);q.material.opacity=Math.max(0,.75-u.t*1.1)}
+  if(win&&!wadeToast){wadeToast=1;toast('ばっちゃばっちゃ。水の中でも魚をつかめるよ')}
+  if(fs==='wait'){ft-=dt;if(ft<=0){fs='bite';ft=1.3;toast('ヒット！いまのうちに引こう')}}
+  else if(fs==='bite'){ft-=dt;if(ft<=0){fs='idle';toast('あっ、逃げられた')}}
+  b3.textContent=fs==='bite'?'引く！':fs==='wait'?'待つ…':'釣る';bob.visible=fs!=='idle';
+  if(bob.visible){const a=Math.atan2(P.position.z-LZ,P.position.x-LX);bob.position.set(LX+Math.cos(a)*5,.32+Math.sin(t*3)*.03-(fs==='bite'?.12:0),LZ+Math.sin(a)*5)}
+  for(const f of fish){const u=f.userData;if(!f.visible){u.hid-=dt;if(u.hid<=0)f.visible=true;continue}
+   const s=Math.sign(u.sp);u.fl=Math.max(0,(u.fl||0)-dt);if(win&&m>.06&&Math.hypot(f.position.x-P.position.x,f.position.z-P.position.z)<2.2)u.fl=1.2;u.a+=u.sp*dt/u.r*(u.fl>0?3.2:1);f.position.set(LX+Math.cos(u.a)*u.r,.15,LZ+Math.sin(u.a)*u.r);f.rotation.y=Math.atan2(-Math.sin(u.a)*s,Math.cos(u.a)*s);f.rotation.z=Math.sin(t*8+u.a*5)*.12}}
+ // chests
+ for(const c of chests){const u=c.userData;if(!u.opened){u.gem.position.y=2.3+Math.sin(t*2+c.position.x)*.2;u.gem.rotation.y=t*1.5}
+  else{u.t+=dt;u.pv.rotation.x=-Math.min(1.9,u.t*3.5);u.gem.position.y=2.3+u.t*.9;u.gem.rotation.y+=dt*5;u.gem.material.opacity=Math.max(0,1-u.t/2.4);u.gem.material.transparent=true;u.gem.visible=u.gem.material.opacity>0}}
+ // near
+ near=null;let best=99;if(dc<3.3){near=cat;best=dc}
+ {const dg=Math.hypot(dog.position.x-P.position.x,dog.position.z-P.position.z);if(dg<3.3&&dg<best){near=dog;best=dg}}
+ for(const o of [bedA,cupA]){const d=Math.hypot(o.position.x-P.position.x,o.position.z-P.position.z);if(d<2.6&&d<best){near=o;best=d}}
+ for(const c of chests){if(c.userData.opened)continue;const d=Math.hypot(c.position.x-P.position.x,c.position.z-P.position.z);if(d<2.7&&d<best){near=c;best=d}}
+ act.style.display=near&&!$('intro')?'block':'none';if(near)act.textContent=near===cat||near===dog?'撫でる':near===bedA?(isNight?'寝て朝に':'寝て夜に'):near===cupA?'戸棚':'開ける';$('feed').style.display=((near===cat&&fd.c)||(near===dog&&fd.d))&&!$('intro')?'block':'none';
+ const b=$('bub');if(bt>0){bt-=dt;const[x,y]=proj(bubT.position.x,2.1,bubT.position.z);b.style.transform=`translate(${x-30}px,${y-20}px)`;if(bt<=0)b.style.opacity=0}
+ R.render(S,cam)})();
+</script></body></html>
